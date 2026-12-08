@@ -28,11 +28,13 @@ h2{font-size:21px;line-height:1.2;margin:0 0 14px}h3{font-size:16px;margin:22px 
 .band{padding:22px max(16px,env(safe-area-inset-left)) 22px max(16px,env(safe-area-inset-right));max-width:1120px;margin:0 auto}
 input,select,textarea,button{font:inherit;color:inherit}
 input,select,textarea{font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:44px;line-height:1.2;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2.5px solid var(--mag);outline-offset:1px}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
-.f{display:flex;flex-direction:column;gap:4px}.f>span{font-size:13px;color:var(--mute)}
+.f{display:flex;flex-direction:column;justify-content:flex-end;gap:4px}.f>span{font-size:13px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -182,10 +184,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   <div class="cg3">
     <label class="f"><span>Student</span><input data-c="student" autocomplete="name"></label>
     <label class="f"><span>Date</span><input data-c="date" type="date"></label>
-    <label class="f"><span>Altimeter setting (inHg or hPa)</span><input data-c="alt" inputmode="decimal" placeholder="29.92"></label>
+    <label class="f"><span>Altimeter, inHg</span><input data-c="alt" inputmode="decimal" placeholder="29.92"></label>
     <label class="f"><span>Field elevation, ft</span><input data-c="elev" inputmode="decimal" placeholder="0"></label>
     <label class="f"><span>Temperature, °C</span><input data-c="oat" inputmode="text" placeholder="15"></label>
-    <label class="f"><span>Runway (number or heading)</span><input data-c="rwy" inputmode="decimal" placeholder="17"></label>
+    <label class="f"><span>Runway</span><input data-c="rwy" inputmode="decimal" placeholder="17"></label>
     <label class="f"><span>Wind direction, °</span><input data-c="wdir" inputmode="decimal" placeholder="200"></label>
     <label class="f"><span>Wind speed, kt</span><input data-c="wspd" inputmode="decimal" placeholder="10"></label>
   </div>
@@ -195,14 +197,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
     <div class="out"><span>Headwind / tailwind</span><b id="cHw">—</b></div>
     <div class="out"><span>Crosswind</span><b id="cXw">—</b></div>
   </div>
-  <h3>Distances from POH charts</h3>
+  <h3>Distances from POH charts, ft</h3>
   <div class="cg3">
-    <label class="f"><span>Takeoff ground roll, ft</span><input data-c="tor" inputmode="decimal"></label>
-    <label class="f"><span>Takeoff over 50 ft obstacle, ft</span><input data-c="to50" inputmode="decimal"></label>
-    <label class="f"><span>Landing ground roll, ft</span><input data-c="ldr" inputmode="decimal"></label>
-    <label class="f"><span>Landing over 50 ft obstacle, ft</span><input data-c="ld50" inputmode="decimal"></label>
+    <label class="f"><span>Takeoff ground roll</span><input data-c="tor" inputmode="decimal"></label>
+    <label class="f"><span>Takeoff over 50 ft</span><input data-c="to50" inputmode="decimal"></label>
+    <label class="f"><span>Landing ground roll</span><input data-c="ldr" inputmode="decimal"></label>
+    <label class="f"><span>Landing over 50 ft</span><input data-c="ld50" inputmode="decimal"></label>
   </div>
-  <p class="hint">PA = field elevation + (29.92 − altimeter) × 1000. DA ≈ PA + 120 × (OAT − ISA temperature). Enter distances by hand from the POH performance charts.</p>
+  <p class="hint">PA = field elevation + (29.92 − altimeter) × 1000; an altimeter in hPa is also accepted. Runway: number (17) or heading (170). DA ≈ PA + 120 × (OAT − ISA temperature). Enter distances by hand from the POH performance charts.</p>
 </section>
 
 <style>
