@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weight &amp; Balance</title>
+<meta name="theme-color" content="#a3126f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="W&amp;B">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: calm and exact — a pilot's kneeboard loading card
+   IDEA: you load the aircraft seat by seat on its own plan view, the paper form fills itself
+   PICTURE: top view of a high-wing plane with an input at every station, then the CG envelope
+   COLOUR: white paper, sectional-chart magenta leads, VFR-chart blue supports; night cockpit #101317
+   TYPE: system UI so it works offline, tabular figures; LAYOUT: one column on phones, two from 900px, result bar pinned */
+:root{--bg:#fff;--ink:#15181d;--mute:#5b6370;--line:#d9dde3;--field:#f6f6f3;--fus:#efede7;--wing:#dde5f1;--fline:#b4bac4;--head:#a3126f;--mag:#a3126f;--blue:#1d58b0;--ok:#0b7a4b;--bad:#c3242b;--warn:#8f5300;--okbg:#e4f4ec;--badbg:#fde8e9;--warnbg:#fcf0dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101317;--ink:#eef1f5;--mute:#9aa3af;--line:#2b323b;--field:#181d24;--fus:#222932;--wing:#283445;--fline:#46505d;--head:#55103d;--mag:#ff6ec7;--blue:#7cb2ff;--ok:#53d69f;--bad:#ff7a7a;--warn:#ffbf5c;--okbg:#12301f;--badbg:#3a1518;--warnbg:#3a2a10}}
+:root[data-theme=dark]{--bg:#101317;--ink:#eef1f5;--mute:#9aa3af;--line:#2b323b;--field:#181d24;--fus:#222932;--wing:#283445;--fline:#46505d;--head:#55103d;--mag:#ff6ec7;--blue:#7cb2ff;--ok:#53d69f;--bad:#ff7a7a;--warn:#ffbf5c;--okbg:#12301f;--badbg:#3a1518;--warnbg:#3a2a10}
+*{box-sizing:border-box;min-width:0}
+html.lock{overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+h2{font-size:21px;line-height:1.2;margin:0 0 14px}h3{font-size:16px;margin:22px 0 8px}
+.band{padding:22px max(16px,env(safe-area-inset-left)) 22px max(16px,env(safe-area-inset-right));max-width:1120px;margin:0 auto}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2.5px solid var(--mag);outline-offset:1px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.f{display:flex;flex-direction:column;gap:4px}.f>span{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--head);color:#fff;padding-top:env(safe-area-inset-top)}
+.top .band{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-block:14px}
+.brand{font-weight:700;font-size:19px;letter-spacing:-.01em;flex:1 1 auto}
+.brand small{display:block;font-weight:400;font-size:13px;opacity:.8}
+.pick{display:flex;gap:8px;flex:1 1 320px}
+.pick select{flex:1;background:#fff;color:#15181d;border-color:#fff;font-weight:600}
+.pick .btn{background:transparent;border-color:rgba(255,255,255,.55);color:#fff}
+.note{background:var(--warnbg);color:var(--ink);border-bottom:1px solid var(--line)}
+.note .band{display:flex;gap:12px;align-items:flex-start;padding-block:12px;font-size:14px}
+.note details{margin:0;border:0;padding:0;flex:1}.note summary{font-weight:400;min-height:0;list-style:none}.note summary::-webkit-details-marker{display:none}.note summary u{color:var(--mute)}
+.note p{margin:6px 0 0}.note b{color:var(--warn)}
+.note .btn{min-height:36px;padding:0 12px;font-size:14px}
+</style>
+<header class="top"><div class="band">
+  <div class="brand">Weight &amp; Balance<small>Loading, CG and limits · lb / in</small></div>
+  <div class="pick">
+    <select id="ac" aria-label="Aircraft"></select>
+    <button class="btn" id="edit" type="button">Edit</button>
+    <button class="btn" id="add" type="button" aria-label="Add aircraft">+ New</button>
+  </div>
+</div></header>
+<div class="note" id="note" hidden></div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:1120px;margin:0 auto}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:0}}
+.plane{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,210px) minmax(0,1fr);max-width:470px;margin:6px auto 0}
+.r{display:contents}
+.r>:nth-child(1){grid-column:1}.r>:nth-child(2){grid-column:2}.r>:nth-child(3){grid-column:3}
+.c{background:var(--fus);border-inline:2px solid var(--fline);padding:8px 10px 10px}
+.sd{padding:8px;font-size:13px;line-height:1.3;color:var(--mute);display:flex;flex-direction:column;justify-content:center;gap:2px}
+.sd.l{align-items:flex-end;text-align:right}.sd b{color:var(--ink);font-weight:600}
+.sd .w{color:var(--ink);font-weight:600;white-space:nowrap}
+.sd.rt span{white-space:nowrap}
+.prop{grid-column:2;height:6px;margin:0 6% 4px;background:var(--ink);border-radius:3px;position:relative}
+.prop::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--mag)}
+.nose .c{border-top:2px solid var(--fline);border-radius:50% 50% 0 0/44px 44px 0 0;padding-top:26px;text-align:center;font-size:13px;color:var(--mute)}
+.nose .c b{display:block;font-size:18px;color:var(--ink)}
+.nt{display:block;margin:2px 0 6px}#bArm{margin:6px 0 0;color:var(--ink);font-weight:600}
+.nose .seats input{font-size:15px;padding:8px 2px}
+.seats input.need{border-color:var(--warn);background:var(--warnbg)}
+.wing .sd,.wing .c{background:var(--wing);border-block:2px solid var(--fline)}
+.wing .c{border-inline:0}
+.wing .sd.l{border-left:2px solid var(--fline);border-radius:16px 0 0 16px}
+.wing .sd.rt{border-right:2px solid var(--fline);border-radius:0 16px 16px 0}
+.taper{grid-column:2;height:46px;background:var(--fline);clip-path:polygon(0 0,100% 0,64% 100%,36% 100%)}
+.taper::before{content:"";display:block;height:100%;margin:0 2px;background:var(--fus);clip-path:polygon(0 0,100% 0,63% 100%,37% 100%)}
+.stab{grid-column:1/-1;height:20px;margin:0 16%;background:var(--wing);border:2px solid var(--fline);border-radius:10px}
+.seats{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.seats label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute);text-align:center}
+.seats input{text-align:center;font-size:17px;font-weight:600;padding:8px 4px}
+.seats input.over{border-color:var(--bad);color:var(--bad)}
+.ops{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.ops .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ops .g2+.g2{margin-top:10px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-left:8px;vertical-align:middle}
+.seg button{min-height:34px;padding:0 14px;border:0;background:transparent;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.opsh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.opsh h2{margin:0}
+</style>
+<main class="main">
+<section class="band load" aria-label="Loading">
+  <h2>Loading</h2>
+  <div class="plane" id="plane"></div>
+  <div class="ops">
+    <div class="opsh"><h2>Fuel</h2><div>Units<span class="seg" role="group" aria-label="Fuel units"><button type="button" data-u="gal">gal</button><button type="button" data-u="lb">lb</button></span></div></div>
+    <div class="g2">
+      <label class="f"><span id="lTaxi">Start, taxi, runup</span><input id="taxi" inputmode="decimal" placeholder="0"></label>
+      <label class="f"><span id="lBurn">Fuel burn</span><input id="burn" inputmode="decimal" placeholder="0"></label>
+    </div>
+    <div class="g2">
+      <label class="f"><span>Flight time (1.5 or 1:30)</span><input id="ft" inputmode="decimal" placeholder="hrs"></label>
+      <label class="f"><span>Fuel flow, GPH</span><input id="gph" inputmode="decimal" placeholder="gal/hr"></label>
+    </div>
+    <p class="hint">Time × GPH fills in fuel burn automatically. Enter fuel on board in the wing on the diagram.</p>
+  </div>
+</section>
+
+<style>
+.res{background:var(--field);border-left:1px solid var(--line)}
+@media(max-width:899px){.res{border-left:0;border-top:1px solid var(--line)}}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:15px;background:var(--line);color:var(--ink)}
+.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.need{background:var(--warnbg);color:var(--warn)}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:16px 0 6px}
+.kv span{display:block;font-size:13px;color:var(--mute)}
+.kv b{display:block;font-size:clamp(28px,7.5vw,40px);line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
+.kv b small{font-size:15px;font-weight:500;color:var(--mute);margin-left:4px;letter-spacing:0}
+.kv em{display:block;font-style:normal;font-size:17px;font-weight:600;color:var(--mag);white-space:nowrap}
+.kv.zf b{font-size:22px}
+.issues{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.issues li{padding:8px 12px;border-radius:8px;background:var(--bg);border-left:4px solid var(--line)}
+.issues li.bad{border-color:var(--bad)}.issues li.warn,.issues li.need{border-color:var(--warn)}
+.fig{position:relative;min-height:340px;margin-top:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:middle;border-radius:50%}
+</style>
+<section class="band res" aria-label="Results">
+  <h2>Results</h2>
+  <span class="pill" id="pill">—</span>
+  <div class="big">
+    <div class="kv"><span>Takeoff weight</span><b id="rTow">—</b><em id="rTowCg">CG —</em></div>
+    <div class="kv"><span>Landing weight</span><b id="rLw">—</b><em id="rLwCg">CG —</em></div>
+    <div class="kv zf"><span>Zero fuel weight</span><b id="rZfw">—</b><em id="rZfwCg">CG —</em></div>
+    <div class="kv zf"><span>Margin to max takeoff</span><b id="rMargin">—</b></div>
+  </div>
+  <ul class="issues" id="issues"></ul>
+  <div class="fig" id="fig"><svg id="env" role="img" aria-label="CG envelope chart"></svg></div>
+  <div class="legend"><span><i style="background:var(--ok);opacity:.35;border-radius:2px"></i>Envelope</span><span><i style="background:var(--mag)"></i>Takeoff</span><span><i style="background:var(--blue)"></i>Landing</span><span><i style="border:2px solid var(--mute)"></i>Zero fuel</span></div>
+</section>
+</main>
+
+<style>
+.wbt{width:100%;border-collapse:collapse;font-size:15px}
+.wbt th,.wbt td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.wbt th:first-child{text-align:left;white-space:normal}
+.wbt thead th{font-size:13px;color:var(--mute);font-weight:600}
+.wbt tr.sub th,.wbt tr.sub td{font-weight:700;background:var(--field);border-bottom-color:var(--fline)}
+.wbt tr.sub td.cg{color:var(--mag)}
+@media(max-width:600px){.wbt{font-size:13px}.wbt th,.wbt td{padding:7px 4px}}
+</style>
+<section class="band" aria-label="Calculation table">
+  <h2>Weight &amp; balance sheet</h2>
+  <div class="scroll"><table class="wbt">
+    <thead><tr><th>Item</th><th>Weight, lb</th><th>Arm, in</th><th>Moment</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <p class="hint">On subtotal rows the Arm column shows the CG (moment ÷ weight).</p>
+</section>
+
+<style>
+.cg3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.out{background:var(--field);border-radius:10px;padding:10px 12px}
+.out span{display:block;font-size:13px;color:var(--mute)}.out b{font-size:20px;white-space:nowrap}
+</style>
+<section class="band" aria-label="Conditions">
+  <h2>Flight and conditions</h2>
+  <div class="cg3">
+    <label class="f"><span>Student</span><input data-c="student" autocomplete="name"></label>
+    <label class="f"><span>Date</span><input data-c="date" type="date"></label>
+    <label class="f"><span>Altimeter setting (inHg or hPa)</span><input data-c="alt" inputmode="decimal" placeholder="29.92"></label>
+    <label class="f"><span>Field elevation, ft</span><input data-c="elev" inputmode="decimal" placeholder="0"></label>
+    <label class="f"><span>Temperature, °C</span><input data-c="oat" inputmode="text" placeholder="15"></label>
+    <label class="f"><span>Runway (number or heading)</span><input data-c="rwy" inputmode="decimal" placeholder="17"></label>
+    <label class="f"><span>Wind direction, °</span><input data-c="wdir" inputmode="decimal" placeholder="200"></label>
+    <label class="f"><span>Wind speed, kt</span><input data-c="wspd" inputmode="decimal" placeholder="10"></label>
+  </div>
+  <div class="outs">
+    <div class="out"><span>Pressure altitude</span><b id="cPa">—</b></div>
+    <div class="out"><span>Density altitude</span><b id="cDa">—</b></div>
+    <div class="out"><span>Headwind / tailwind</span><b id="cHw">—</b></div>
+    <div class="out"><span>Crosswind</span><b id="cXw">—</b></div>
+  </div>
+  <h3>Distances from POH charts</h3>
+  <div class="cg3">
+    <label class="f"><span>Takeoff ground roll, ft</span><input data-c="tor" inputmode="decimal"></label>
+    <label class="f"><span>Takeoff over 50 ft obstacle, ft</span><input data-c="to50" inputmode="decimal"></label>
+    <label class="f"><span>Landing ground roll, ft</span><input data-c="ldr" inputmode="decimal"></label>
+    <label class="f"><span>Landing over 50 ft obstacle, ft</span><input data-c="ld50" inputmode="decimal"></label>
+  </div>
+  <p class="hint">PA = field elevation + (29.92 − altimeter) × 1000. DA ≈ PA + 120 × (OAT − ISA temperature). Enter distances by hand from the POH performance charts.</p>
+</section>
+
+<style>
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+#copyBox{margin-top:12px;min-height:180px;font:13px/1.45 ui-monospace,Menlo,monospace}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details ol{padding-left:20px;margin:8px 0}
+.disc{font-size:13px;color:var(--mute);margin-top:16px}
+</style>
+<section class="band" aria-label="Actions">
+  <div class="acts">
+    <button class="btn" type="button" id="copy">Copy summary</button>
+    <button class="btn ghost" type="button" id="clear">Clear weights</button>
+  </div>
+  <textarea id="copyBox" hidden readonly aria-label="Summary to copy"></textarea>
+  <details>
+    <summary>Using it offline</summary>
+    <ol>
+      <li>Open the app from its permanent https address in Safari (iPhone) or Chrome (Android).</li>
+      <li>iPhone: Share → Add to Home Screen. Android: menu ⋮ → Add to Home screen.</li>
+      <li>After the first launch, the home-screen icon opens without internet.</li>
+    </ol>
+    <p class="hint">Your aircraft and last entries are stored only on this phone.</p>
+  </details>
+  <p class="disc">This app does the arithmetic; it does not replace the POH/AFM. Before every flight, verify empty weight, arms and limits against the W&amp;B record and POH of your specific aircraft.</p>
+</section>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:8px max(14px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:12px;font-size:13px;line-height:1.35;box-shadow:0 -6px 18px rgba(0,0,0,.06)}
+.bar .pill{font-size:13px;padding:4px 10px;flex:none;gap:6px}
+@media(max-width:380px){.bar{font-size:12.5px;gap:10px}}
+.bar b{white-space:nowrap;color:var(--ink)}
+.bar .bx{display:flex;flex-direction:column;color:var(--mute)}
+.bar .bx span{white-space:nowrap}
+@media(min-width:600px){.bar{justify-content:center;gap:20px;font-size:14px}.bar .bx{flex-direction:row;gap:20px}}
+</style>
+<div class="bar" aria-live="polite"><span class="pill" id="bPill">—</span><div class="bx"><span>Takeoff&nbsp; <b id="bTo">—</b></span><span>Landing&nbsp; <b id="bLd">—</b></span></div></div>
+
+<style>
+.ed{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ed[hidden]{display:none}
+.edh{position:sticky;top:0;z-index:2;background:var(--head);color:#fff;padding-top:env(safe-area-inset-top)}
+.edh .band{display:flex;align-items:center;gap:10px;padding-block:12px}
+.edh h2{margin:0;flex:1;font-size:18px}
+.edh .btn{padding:0 12px}
+.edh .btn{background:#fff;color:#15181d;border-color:#fff}
+.edh .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.str{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) 44px;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.str .s{grid-column:1/3}.str .bk{grid-column:3/4;display:flex;align-items:center;gap:6px;font-size:14px}
+.str .bk input{width:22px;min-height:22px}
+.envr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 44px;gap:8px;margin-bottom:8px}
+.rm{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:transparent;cursor:pointer;font-size:20px;line-height:1}
+.typeRow{display:flex;gap:10px;align-items:flex-end;margin-top:12px}.typeRow .f{flex:1}
+.chk{display:flex;gap:10px;align-items:center;margin-top:16px;font-weight:600}.chk input{width:24px;min-height:24px}
+.err{color:var(--bad);font-weight:600}
+.edf{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.lbl{font-size:12px;color:var(--mute);display:block;margin-bottom:2px}
+</style>
+<div class="ed" id="ed" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
+  <div class="edh"><div class="band"><h2 id="edTitle">Aircraft</h2><button class="btn ghost" type="button" data-act="cancel">Cancel</button><button class="btn" type="button" data-act="save">Save</button></div></div>
+  <div class="band" id="edBody"></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const S172=[['Front seats',37,0,['Pilot','Passenger']],['Rear seats',73,0,['Left','Right']],['Baggage 1',95,120,[],1],['Baggage 2',123,50,[],1]];
+const S150=oil=>[['Oil',-13.5,0,['lb, if not in BEW'],0,oil],['Seats',39,0,['Pilot','Passenger']],['Baggage 1',64,120,[],1],['Baggage 2',84,40,[],1]];
+const E172=(f,w)=>[[35,1500],[35,1950],[f,w],[47.3,w],[47.3,1500]];
+const E150=[[31.5,1000],[31.5,1280],[32.9,1600],[37.5,1600],[37.5,1000]];
+const N150='Licensed empty weight includes only undrainable oil, so full oil (6 qt ≈ 11.25 lb at −13.5 in) is pre-filled: clear it if your W&B record already includes oil. Baggage arms 64/84 and the 40 lb area 2 limit follow the 150M POH: confirm them in your POH.';
+const TYPES={
+  c172p:{model:'Cessna 172P',src:'POH C172P: ramp 2407 lb, max takeoff and landing 2400 lb; forward CG limit 35.0 in at 1950 lb or less → 39.5 in at 2400 lb, aft limit 47.3 in; baggage area 1 ≤ 120 lb, area 2 ≤ 50 lb, combined ≤ 120 lb; standard tanks 40 gal usable at arm 48.0 (long-range or integral tanks: change usable fuel in Edit).',
+    st:S172,bag:120,fuel:{arm:48,usable:40,ppg:6,taxi:1.1},lim:{ramp:2407,to:2400,ldg:2400},env:E172(39.5,2400)},
+  c172s:{model:'Cessna 172S',src:'POH C172S: ramp 2558 lb, max takeoff and landing 2550 lb; forward CG limit 35.0 in at 1950 lb or less → 41.0 in at 2550 lb, aft limit 47.3 in; baggage area 1 ≤ 120 lb, area 2 ≤ 50 lb, combined ≤ 120 lb; 53 gal usable at arm 48.0.',
+    st:S172,bag:120,fuel:{arm:48,usable:53,ppg:6,taxi:1.1},lim:{ramp:2558,to:2550,ldg:2550},env:E172(41,2550)},
+  c172n:{model:'Cessna 172N',src:'POH C172N: ramp 2307 lb, max takeoff and landing 2300 lb; forward CG limit 35.0 in at 1950 lb or less → 38.5 in at 2300 lb, aft limit 47.3 in; baggage area 1 ≤ 120 lb, area 2 ≤ 50 lb, combined ≤ 120 lb; standard tanks 40 gal usable at arm 48.0 (long-range 50 gal: change in Edit).',
+    st:S172,bag:120,fuel:{arm:48,usable:40,ppg:6,taxi:1.1},lim:{ramp:2307,to:2300,ldg:2300},env:E172(38.5,2300)},
+  c172m:{model:'Cessna 172M',src:'POH C172M: max takeoff and landing 2300 lb (no separate ramp limit); forward CG limit 35.0 in at 1950 lb or less → 38.5 in at 2300 lb, aft limit 47.3 in; baggage area 1 ≤ 120 lb, area 2 ≤ 50 lb, combined ≤ 120 lb; standard tanks 38 gal usable at arm 48.0 (long-range 48 gal: change in Edit). If an older W&B record lists empty weight without oil, add an oil station in Edit.',
+    st:S172,bag:120,fuel:{arm:48,usable:38,ppg:6,taxi:1.1},lim:{ramp:'',to:2300,ldg:2300},env:E172(38.5,2300)},
+  c150m:{model:'Cessna 150M',src:'POH C150M: max takeoff and landing 1600 lb; forward CG limit 31.5 in at 1280 lb or less → 32.9 in at 1600 lb, aft limit 37.5 in; baggage area 1 ≤ 120 lb, area 2 ≤ 40 lb, combined ≤ 120 lb; standard tanks 22.5 gal usable at arm 42.0. 1976–77 aircraft include full oil in empty weight; for a 1975 aircraft enter oil (6 qt ≈ 11.25 lb).',
+    st:S150(null),bag:120,fuel:{arm:42,usable:22.5,ppg:6,taxi:0.8},lim:{ramp:'',to:1600,ldg:1600},env:E150},
+  c150k:{model:'Cessna 150K',src:'TCDS 3A19 C150K: max weight 1600 lb; forward CG limit 31.5 in at 1280 lb or less → 32.9 in at 1600 lb, aft limit 37.5 in; baggage ≤ 120 lb; standard tanks 22.5 gal usable at arm 42.0. '+N150,
+    st:S150(11.25),bag:120,fuel:{arm:42,usable:22.5,ppg:6,taxi:0.8},lim:{ramp:'',to:1600,ldg:1600},env:E150},
+  c150l:{model:'Cessna 150L',src:'TCDS 3A19 C150L: max weight 1600 lb; forward CG limit 31.5 in at 1280 lb or less → 32.9 in at 1600 lb, aft limit 37.5 in; baggage ≤ 120 lb; standard tanks 22.5 gal usable at arm 42.0. '+N150,
+    st:S150(11.25),bag:120,fuel:{arm:42,usable:22.5,ppg:6,taxi:0.8},lim:{ramp:'',to:1600,ldg:1600},env:E150}
+};
+const ORDER=Object.keys(TYPES);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const mk=(k,x={})=>{const t=TYPES[k];return Object.assign({id:uid(),name:t.model,type:k,bew:{w:'',m:''},
+  stations:t.st.map(([name,arm,max,seats,bag,def])=>Object.assign({id:uid(),name,arm,max:max||'',seats:[...seats],bag:!!bag},def!=null?{def}:{})),
+  bag:t.bag,fuel:{...t.fuel},lim:{...t.lim},env:t.env.map(p=>[...p]),note:t.src,checked:false},x)};
+function defaults(){
+  const a=mk('c172s',{name:'C172 (from paper form)',bew:{w:1455.89,m:56811.86},note:'Empty weight, moment and arms (seats 40, fuel 47.8) come from your paper form. Weight and CG limits are temporarily taken from the C172S POH: tap Edit and choose your model.'});
+  a.stations[0].arm=40;a.fuel.arm=47.8;
+  const st=a.stations;
+  return {v:2,profiles:[a],cur:a.id,unit:'gal',cond:{},
+    loads:{[a.id]:{v:{[st[0].id]:['380',''],[st[1].id]:['30',''],[st[2].id]:['20'],[st[3].id]:['5']},fuel:40,taxi:1.1,burn:14,ft:'',gph:''}}};
+}
+const KEY='wb-calc-en-v2',OLDKEY='wb-calc-en-v1';
+const filled=p=>p&&p.bew&&String(p.bew.w??'').trim()!=='';
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!Array.isArray(S.profiles)){
+  S=null;let o=null;try{o=JSON.parse(localStorage.getItem(OLDKEY))}catch(e){}
+  if(o&&Array.isArray(o.profiles)){const keep=o.profiles.filter(filled).map(p=>Object.assign(p,{builtin:false}));
+    if(keep.length)S={v:2,profiles:keep,cur:o.cur,unit:o.unit||'gal',cond:o.cond||{},loads:o.loads||{}}}
+  if(!S)S=defaults();
+}
+S.loads=S.loads||{};S.cond=S.cond||{};
+ORDER.forEach(k=>{if(!S.profiles.some(p=>p.id==='m-'+k))S.profiles.push(mk(k,{id:'m-'+k,builtin:true}))});
+if(!S.profiles.some(p=>p.id===S.cur))S.cur='m-'+ORDER[0];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const P=()=>S.profiles.find(p=>p.id===S.cur)||S.profiles[0];
+const freshLoad=p=>({v:Object.fromEntries(p.stations.filter(s=>s.def!=null).map(s=>[s.id,[String(s.def)]])),fuel:'',taxi:p.fuel.taxi??'',burn:'',ft:'',gph:''});
+const L=()=>{const p=P();return S.loads[p.id]||(S.loads[p.id]=freshLoad(p))};
+const has=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&isFinite(parseFloat(String(v).replace(',','.')));
+const num=v=>has(v)?parseFloat(String(v).replace(',','.')):0;
+const f2=n=>isFinite(n)?n.toFixed(2).replace('-','−'):'—';
+const fz=n=>String(+(+n).toFixed(2));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ppg=()=>num(P().fuel.ppg)||6;
+const toU=g=>(g===''||g==null||!isFinite(+g))?'':fz(S.unit==='lb'?g*ppg():g);
+const fromU=s=>has(s)?num(s)/(S.unit==='lb'?ppg():1):'';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+function span(env,w){let lo=Infinity,hi=-Infinity;
+  for(let i=0;i<env.length;i++){const[x1,y1]=env[i],[x2,y2]=env[(i+1)%env.length];
+    if(y1===y2){if(y1===w){lo=Math.min(lo,x1,x2);hi=Math.max(hi,x1,x2)}continue}
+    if((w-y1)*(w-y2)<=0){const x=x1+(w-y1)*(x2-x1)/(y2-y1);lo=Math.min(lo,x);hi=Math.max(hi,x)}}
+  return lo<=hi?[lo,hi]:null}
+function inside(env,x,y){let c=false;
+  for(let i=0,j=env.length-1;i<env.length;j=i++){const[xi,yi]=env[i],[xj,yj]=env[j];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;
+    const dx=xj-xi,dy=yj-yi,len=dx*dx+dy*dy;let t=len?((x-xi)*dx+(y-yi)*dy)/len:0;t=Math.max(0,Math.min(1,t));
+    if(Math.abs(xi+t*dx-x)<1e-6&&Math.abs(yi+t*dy-y)<1e-4)return true}
+  return c}
+
+function calc(){
+  const p=P(),l=L(),k=ppg(),fa=num(p.fuel.arm),rows=[],iss=[];
+  const bewOk=has(p.bew.w)&&has(p.bew.m)&&num(p.bew.w)>0;
+  let w=num(p.bew.w),m=num(p.bew.m);
+  rows.push({k:'it',label:'Basic empty weight',w,arm:bewOk?m/w:NaN,m});
+  const st=p.stations.map(s=>{const sw=(l.v[s.id]||[]).reduce((a,x)=>a+num(x),0);return{s,w:sw,m:sw*num(s.arm)}});
+  st.forEach(o=>{w+=o.w;m+=o.m;rows.push({k:'it',label:o.s.name,w:o.w,arm:num(o.s.arm),m:o.m})});
+  const zfw={w,m};rows.push({k:'sub',label:'Zero fuel weight',w,m,arm:m/w});
+  const fg=num(l.fuel),fw=fg*k;w+=fw;m+=fw*fa;rows.push({k:'it',label:`Fuel ${fz(fg)} gal × ${fz(k)} lb/gal`,w:fw,arm:fa,m:fw*fa});
+  const ramp={w,m};rows.push({k:'sub',label:'Ramp weight',w,m,arm:m/w});
+  const tg=num(l.taxi),tw=tg*k;w-=tw;m-=tw*fa;rows.push({k:'it',label:`Start, taxi, runup ${fz(tg)} gal`,w:-tw,arm:fa,m:-tw*fa});
+  const to={w,m};rows.push({k:'sub',label:'Takeoff weight',w,m,arm:m/w});
+  const bg=num(l.burn),bw=bg*k;w-=bw;m-=bw*fa;rows.push({k:'it',label:`Fuel burn ${fz(bg)} gal`,w:-bw,arm:fa,m:-bw*fa});
+  const ldg={w,m};rows.push({k:'sub',label:'Landing weight',w,m,arm:m/w});
+  if(!bewOk)iss.push(['need','Enter empty weight and moment from this aircraft’s W&B record (top of the diagram).']);
+  st.forEach(o=>{if(has(o.s.max)&&o.w>num(o.s.max))iss.push(['bad',`${o.s.name}: ${fz(o.w)} lb, max ${fz(num(o.s.max))} lb.`])});
+  const bagW=st.filter(o=>o.s.bag).reduce((a,o)=>a+o.w,0);
+  if(has(p.bag)&&bagW>num(p.bag))iss.push(['bad',`Baggage combined ${fz(bagW)} lb, max ${fz(num(p.bag))} lb.`]);
+  if(has(p.fuel.usable)&&fg>num(p.fuel.usable)+1e-9)iss.push(['bad',`Fuel ${fz(fg)} gal exceeds usable capacity of ${fz(num(p.fuel.usable))} gal.`]);
+  if((fg>0||bg>0)&&tg+bg>fg+1e-9)iss.push(['bad',`Fuel used ${fz(tg+bg)} gal exceeds fuel on board ${fz(fg)} gal.`]);
+  else if(fg>0&&fg-tg-bg<0.0001)iss.push(['warn','No fuel left at landing. Plan a reserve.']);
+  const lim=p.lim;
+  if(bewOk){
+    if(has(lim.ramp)&&ramp.w>num(lim.ramp))iss.push(['bad',`Ramp weight ${fz(ramp.w)} lb, max ${fz(num(lim.ramp))} lb.`]);
+    if(has(lim.to)&&to.w>num(lim.to))iss.push(['bad',`Takeoff weight ${fz(to.w)} lb, max ${fz(num(lim.to))} lb (over by ${fz(to.w-num(lim.to))} lb).`]);
+    if(has(lim.ldg)&&ldg.w>num(lim.ldg))iss.push(['bad',`Landing weight ${fz(ldg.w)} lb, max ${fz(num(lim.ldg))} lb.`]);
+    const env=(p.env||[]).map(e=>[num(e[0]),num(e[1])]);
+    if(env.length>=3)[[zfw,'Zero fuel'],[to,'Takeoff'],[ldg,'Landing']].forEach(([o,n])=>{
+      if(o.w<=0)return;const cg=o.m/o.w;o.cg=cg;o.ok=inside(env,cg,o.w);
+      if(!o.ok){const sp=span(env,o.w);
+        if(!sp)iss.push(['bad',`${n}: weight ${fz(o.w)} lb is outside the CG envelope.`]);
+        else if(cg<sp[0])iss.push(['bad',`${n}: CG ${f2(cg)} in is forward of the limit ${f2(sp[0])} in.`]);
+        else iss.push(['bad',`${n}: CG ${f2(cg)} in is aft of the limit ${f2(sp[1])} in.`])}});
+  }
+  if(!p.checked)iss.push(['warn','This profile is not yet verified against the POH and the aircraft’s W&B record.']);
+  const st8=!bewOk?'need':iss.some(i=>i[0]==='bad')?'bad':'ok';
+  return{p,rows,st,zfw,ramp,to,ldg,iss,status:st8,bewOk,fg,tg,bg};
+}
+
+function renderHeader(){
+  const opt=p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc(p.name)}</option>`;
+  const built=S.profiles.filter(p=>p.builtin).sort((a,b)=>ORDER.indexOf(a.id.slice(2))-ORDER.indexOf(b.id.slice(2))),mine=S.profiles.filter(p=>!p.builtin);
+  $('#ac').innerHTML=`<optgroup label="Aircraft models">${built.map(opt).join('')}</optgroup>`+(mine.length?`<optgroup label="My aircraft">${mine.map(opt).join('')}</optgroup>`:'');
+  const p=P(),n=$('#note');
+  if(p.checked){n.hidden=true;n.innerHTML=''}
+  else{n.hidden=false;n.innerHTML=`<div class="band"><details><summary><b>Check the data.</b> ${p.builtin?'Limits for '+esc(p.name)+' come from the POH/TCDS.':'This aircraft profile is not verified yet.'} <u>Details</u></summary><p>${esc(p.note||'Verify empty weight, arms and limits against your aircraft’s POH and W&B record.')}</p></details><button class="btn ghost" type="button" data-open="1">Open</button></div>`}
+}
+function renderPlane(){
+  const p=P(),l=L();
+  const items=p.stations.map(s=>({t:'s',s,arm:num(s.arm)})).concat([{t:'f',arm:num(p.fuel.arm)}]).sort((a,b)=>a.arm-b.arm);
+  const bw=num(p.bew.w),bm=num(p.bew.m);
+  let h=`<div class="prop"></div><div class="r nose"><div class="sd"></div><div class="c"><span class="nt">Empty aircraft (W&amp;B record)</span><div class="seats" style="--n:2"><label><span>Weight, lb</span><input id="bw" inputmode="decimal" placeholder="lb" value="${esc(p.bew.w??'')}"></label><label><span>Moment, lb·in</span><input id="bm" inputmode="decimal" placeholder="lb·in" value="${esc(p.bew.m??'')}"></label></div><span class="nt" id="bArm"></span></div><div class="sd"></div></div>`;
+  items.forEach(it=>{
+    if(it.t==='f'){
+      h+=`<div class="r wing"><div class="sd l"><b>Fuel</b><span>${has(p.fuel.usable)?'max '+fz(num(p.fuel.usable))+' gal':''}</span></div>
+      <div class="c"><div class="seats" style="--n:1"><label><span id="fuU">${S.unit==='lb'?'lb':'gal'} in tanks</span><input id="fuel" inputmode="decimal" placeholder="0" value="${esc(toU(l.fuel))}"></label></div></div>
+      <div class="sd rt"><span>${fz(num(p.fuel.arm)).replace('-','−')} in</span><span class="w" id="fConv"></span></div></div>`;
+    }else{
+      const s=it.s,seats=s.seats&&s.seats.length?s.seats:[''],vals=l.v[s.id]||[];
+      h+=`<div class="r"><div class="sd l"><b>${esc(s.name)}</b>${has(s.max)?`<span>max ${fz(num(s.max))} lb</span>`:''}</div>
+      <div class="c"><div class="seats" style="--n:${seats.length}">${seats.map((lab,j)=>`<label><span>${esc(lab||'lb')}</span><input data-st="${esc(s.id)}" data-j="${j}" inputmode="decimal" placeholder="0" value="${esc(vals[j]??'')}"></label>`).join('')}</div></div>
+      <div class="sd rt"><span>${fz(num(s.arm)).replace('-','−')} in</span><span class="w" data-sum="${esc(s.id)}"></span></div></div>`;
+    }
+  });
+  h+=`<div class="taper"></div><div class="stab"></div>`;
+  $('#plane').innerHTML=h;
+}
+function renderOps(){
+  const l=L();
+  document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.u===S.unit)));
+  const u=S.unit==='lb'?'lb':'gal';
+  $('#lTaxi').textContent=`Start, taxi, runup, ${u}`;$('#lBurn').textContent=`Fuel burn, ${u}`;
+  $('#taxi').value=toU(l.taxi);$('#burn').value=toU(l.burn);$('#ft').value=l.ft||'';$('#gph').value=l.gph||'';
+}
+function renderCond(){
+  document.querySelectorAll('[data-c]').forEach(i=>{const k=i.dataset.c;i.value=S.cond[k]??(k==='date'?today():'')});
+  updCond();
+}
+function updCond(){
+  const c=S.cond;let pa=NaN;
+  if(has(c.alt)&&has(c.elev)){const a=num(c.alt);pa=num(c.elev)+(a>100?(1013.25-a)*30:(29.92-a)*1000)}
+  $('#cPa').textContent=isFinite(pa)?Math.round(pa)+' ft':'—';
+  if(isFinite(pa)&&has(c.oat)){const isa=15-1.98*pa/1000;$('#cDa').textContent=Math.round(pa+120*(num(c.oat)-isa))+' ft'}else $('#cDa').textContent='—';
+  if(has(c.wdir)&&has(c.wspd)&&has(c.rwy)){
+    let r=num(c.rwy);if(r<=36)r*=10;const a=(num(c.wdir)-r)*Math.PI/180,sp=num(c.wspd),hw=sp*Math.cos(a),xw=sp*Math.sin(a);
+    $('#cHw').textContent=(hw>=0?'head ':'tail ')+Math.abs(hw).toFixed(0)+' kt';
+    $('#cXw').textContent=Math.abs(xw).toFixed(0)+' kt'+(Math.abs(xw)<0.5?'':xw>0?' from right':' from left');
+  }else{$('#cHw').textContent='—';$('#cXw').textContent='—'}
+}
+let R=null;
+const ST={ok:'Within limits',bad:'Out of limits',need:'Missing data'};
+function update(){
+  const r=calc();R=r;const p=r.p,k=ppg();
+  r.st.forEach(o=>{const e=document.querySelector(`[data-sum="${CSS.escape(o.s.id)}"]`);if(e)e.textContent=o.w?fz(o.w)+' lb':'';
+    document.querySelectorAll(`[data-st="${CSS.escape(o.s.id)}"]`).forEach(i=>i.classList.toggle('over',has(o.s.max)&&o.w>num(o.s.max)))});
+  const bwOk=r.bewOk;['#bw','#bm'].forEach(id=>{const e=$(id);if(e)e.classList.toggle('need',!bwOk)});
+  const ba=$('#bArm');if(ba)ba.textContent=bwOk?'arm '+f2(num(p.bew.m)/num(p.bew.w))+' in':'enter both values';
+  const fc=$('#fConv');if(fc)fc.textContent=r.fg?(S.unit==='lb'?fz(r.fg)+' gal':fz(r.fg*k)+' lb'):'';
+  ['#pill','#bPill'].forEach(s=>{const e=$(s);e.className='pill '+r.status;e.textContent=ST[r.status]});
+  const W=o=>r.bewOk?`${f2(o.w)}<small>lb</small>`:'—',C=o=>r.bewOk&&o.w>0?'CG '+f2(o.m/o.w)+' in':'CG —';
+  $('#rTow').innerHTML=W(r.to);$('#rTowCg').textContent=C(r.to);
+  $('#rLw').innerHTML=W(r.ldg);$('#rLwCg').textContent=C(r.ldg);
+  $('#rZfw').innerHTML=W(r.zfw);$('#rZfwCg').textContent=C(r.zfw);
+  [['#rTowCg',r.to],['#rLwCg',r.ldg],['#rZfwCg',r.zfw]].forEach(([id,o])=>$(id).style.color=o.ok===false?'var(--bad)':'');
+  const mg=num(p.lim.to)-r.to.w;$('#rMargin').innerHTML=r.bewOk&&has(p.lim.to)?`${f2(mg)}<small>lb</small>`:'—';
+  $('#rMargin').style.color=r.bewOk&&mg<0?'var(--bad)':'';
+  $('#issues').innerHTML=r.iss.map(([t,m])=>`<li class="${t}">${esc(m)}</li>`).join('');
+  $('#tb').innerHTML=r.rows.map(x=>`<tr class="${x.k}"><th scope="row">${esc(x.label)}</th><td>${f2(x.w)}</td><td class="${x.k==='sub'?'cg':''}">${isFinite(x.arm)&&(x.k!=='sub'||r.bewOk)?f2(x.arm):''}</td><td>${f2(x.m)}</td></tr>`).join('');
+  $('#bTo').textContent=r.bewOk?`${f2(r.to.w)} lb · ${f2(r.to.m/r.to.w)} in`:'—';
+  $('#bLd').textContent=r.bewOk?`${f2(r.ldg.w)} lb · ${f2(r.ldg.m/r.ldg.w)} in`:'—';
+  draw();
+}
+function nice(raw){const p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return(n<1.5?1:n<3?2:n<7?5:10)*p}
+const svg=$('#env');
+function draw(){
+  if(!R)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const p=R.p,env=(p.env||[]).map(e=>[num(e[0]),num(e[1])]).filter(e=>isFinite(e[0])&&isFinite(e[1]));
+  const pts=R.bewOk?[['Zero fuel',R.zfw,'z'],['Landing',R.ldg,'l'],['Takeoff',R.to,'t']].filter(x=>x[1].w>0).map(([n,o,c])=>({n,c,x:o.m/o.w,y:o.w,bad:o.ok===false})):[];
+  const xs=env.map(e=>e[0]).concat(pts.map(q=>q.x)),ys=env.map(e=>e[1]).concat(pts.map(q=>q.y));
+  if(!xs.length){svg.innerHTML='';return}
+  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const dx=(x1-x0)||2,dy=(y1-y0)||200;x0-=dx*.08;x1+=dx*.08;y0-=dy*.06;y1+=dy*.1;
+  const sm=W<520,ml=sm?44:52,mr=14,mt=14,mb=40;
+  const X=x=>ml+(x-x0)/(x1-x0)*(W-ml-mr),Y=y=>H-mb-(y-y0)/(y1-y0)*(H-mt-mb);
+  const sx=nice((x1-x0)/(sm?4:7)),sy=nice((y1-y0)/(sm?5:7));
+  let g='';
+  for(let x=Math.ceil(x0/sx)*sx;x<=x1;x+=sx){const px=X(x);g+=`<line x1="${px}" x2="${px}" y1="${mt}" y2="${H-mb}" style="stroke:var(--line)"/><text x="${px}" y="${H-mb+17}" text-anchor="middle" style="fill:var(--mute)" font-size="12">${+x.toFixed(2)}</text>`}
+  for(let y=Math.ceil(y0/sy)*sy;y<=y1;y+=sy){const py=Y(y);g+=`<line x1="${ml}" x2="${W-mr}" y1="${py}" y2="${py}" style="stroke:var(--line)"/><text x="${ml-6}" y="${py+4}" text-anchor="end" style="fill:var(--mute)" font-size="12">${Math.round(y)}</text>`}
+  g+=`<text x="${(ml+W-mr)/2}" y="${H-6}" text-anchor="middle" style="fill:var(--mute)" font-size="12">CG, inches aft of datum</text>`;
+  if(env.length>=3)g+=`<polygon points="${env.map(e=>X(e[0])+','+Y(e[1])).join(' ')}" style="fill:var(--ok);fill-opacity:.14;stroke:var(--ok);stroke-width:2"/>`;
+  if(has(p.lim.to)){const py=Y(num(p.lim.to));g+=`<text x="${W-mr-4}" y="${py-6}" text-anchor="end" style="fill:var(--ok)" font-size="12">max ${fz(num(p.lim.to))} lb</text>`}
+  if(pts.length>1)g+=`<polyline points="${pts.map(q=>X(q.x)+','+Y(q.y)).join(' ')}" style="fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4"/>`;
+  pts.forEach(q=>{const px=X(q.x),py=Y(q.y),right=px<W-110,col=q.bad?'var(--bad)':q.c==='t'?'var(--mag)':q.c==='l'?'var(--blue)':'var(--bg)';
+    g+=q.c==='z'?`<circle cx="${px}" cy="${py}" r="6" style="fill:var(--bg);stroke:${q.bad?'var(--bad)':'var(--mute)'};stroke-width:2.5"/>`:`<circle cx="${px}" cy="${py}" r="7" style="fill:${col};stroke:var(--bg);stroke-width:2"/>`;
+    g+=`<text x="${px+(right?12:-12)}" y="${py+4}" text-anchor="${right?'start':'end'}" font-size="13" font-weight="600" style="fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px">${q.n} ${f2(q.x)}</text>`});
+  svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe($('#fig'));
+function renderAll(){renderHeader();renderPlane();renderOps();renderCond();update()}
+
+function parseTime(s){s=String(s||'').trim();if(!s)return NaN;if(s.includes(':')){const[h,m]=s.split(':');return num(h)+num(m)/60}return has(s)?num(s):NaN}
+document.addEventListener('input',e=>{
+  const t=e.target,l=L();
+  if(t.closest('#ed'))return;
+  if(t.dataset.st){const a=l.v[t.dataset.st]||(l.v[t.dataset.st]=[]);a[+t.dataset.j]=t.value}
+  else if(t.id==='bw'||t.id==='bm')P().bew[t.id==='bw'?'w':'m']=t.value.trim();
+  else if(t.id==='fuel')l.fuel=fromU(t.value);
+  else if(t.id==='taxi')l.taxi=fromU(t.value);
+  else if(t.id==='burn')l.burn=fromU(t.value);
+  else if(t.id==='ft'||t.id==='gph'){l[t.id]=t.value;const h=parseTime(l.ft),g=num(l.gph);if(isFinite(h)&&g>0){l.burn=h*g;$('#burn').value=toU(l.burn)}}
+  else if(t.dataset.c){S.cond[t.dataset.c]=t.value;save();updCond();return}
+  else return;
+  save();update();
+});
+$('#ac').addEventListener('change',e=>{S.cur=e.target.value;save();renderAll()});
+let clearArm=0;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.closest('#ed'))return;
+  if(b.dataset.u){S.unit=b.dataset.u;save();renderPlane();renderOps();update()}
+  else if(b.id==='edit'||b.dataset.open)openEd(P(),false);
+  else if(b.id==='add')openEd(mk(ORDER[0],{name:'New aircraft',builtin:false}),true);
+  else if(b.id==='copy')copySum();
+  else if(b.id==='clear'){
+    if(Date.now()-clearArm<4000){S.loads[P().id]=freshLoad(P());save();renderPlane();renderOps();update();b.textContent='Clear weights';clearArm=0}
+    else{clearArm=Date.now();b.textContent='Tap again to clear';setTimeout(()=>{if(Date.now()-clearArm>=3900)b.textContent='Clear weights'},4000)}}
+});
+function summary(){
+  const r=calc(),p=r.p,c=S.cond,lines=[`W&B — ${p.name}`,`${c.date||today()}${c.student?' · '+c.student:''}`,''];
+  r.rows.forEach(x=>lines.push(`${x.k==='sub'?'= ':'  '}${x.label}: ${f2(x.w)} lb${x.k==='sub'?(r.bewOk&&x.w>0?`, CG ${f2(x.m/x.w)}`:''):isFinite(x.arm)?` × ${f2(x.arm)}`:''} → ${f2(x.m)}`));
+  lines.push('',`Status: ${ST[r.status]}`);r.iss.forEach(i=>lines.push('• '+i[1]));
+  const v=id=>$(id).textContent;lines.push('',`PA ${v('#cPa')} · DA ${v('#cDa')} · wind: ${v('#cHw')}, crosswind ${v('#cXw')}`);
+  if(c.tor||c.to50||c.ldr||c.ld50)lines.push(`Takeoff ${c.tor||'—'} / 50 ft ${c.to50||'—'} · Landing ${c.ldr||'—'} / 50 ft ${c.ld50||'—'}`);
+  return lines.join('\n');
+}
+async function copySum(){
+  const t=summary(),b=$('#copy'),box=$('#copyBox');
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied';setTimeout(()=>b.textContent='Copy summary',2000);box.hidden=true}
+  catch(err){box.hidden=false;box.value=t;box.focus();box.select()}
+}
+
+/* ---- editor ---- */
+let D=null,DNEW=false,delArm=0;
+const q=(r,s)=>r.querySelector(s);
+function openEd(p,isNew){D=JSON.parse(JSON.stringify(p));DNEW=isNew;delArm=0;edRender();$('#ed').hidden=false;document.documentElement.classList.add('lock');$('#ed').scrollTop=0}
+function closeEd(){$('#ed').hidden=true;document.documentElement.classList.remove('lock');D=null}
+const iv=v=>esc(v==null?'':v);
+const stRow=s=>`<div class="str" data-id="${iv(s.id)}">
+  <label><span class="lbl">Name</span><input class="n" value="${iv(s.name)}"></label>
+  <label><span class="lbl">Arm, in</span><input class="a" inputmode="decimal" value="${iv(s.arm)}"></label>
+  <label><span class="lbl">Max, lb</span><input class="x" inputmode="decimal" value="${iv(s.max)}"></label>
+  <button type="button" class="rm" data-act="rmst" aria-label="Remove station">×</button>
+  <label class="s"><span class="lbl">Input boxes, comma-separated (e.g. Pilot, Passenger)</span><input class="sts" value="${iv((s.seats||[]).join(', '))}"></label>
+  <label class="bk"><input type="checkbox" class="b"${s.bag?' checked':''}> baggage</label></div>`;
+const envRow=e=>`<div class="envr"><label><span class="lbl">CG, in</span><input class="ea" inputmode="decimal" value="${iv(e[0])}"></label><label><span class="lbl">Weight, lb</span><input class="ew" inputmode="decimal" value="${iv(e[1])}"></label><button type="button" class="rm" data-act="rmenv" aria-label="Remove point">×</button></div>`;
+function edRender(){
+  const d=D;$('#edTitle').textContent=DNEW?'New aircraft':'Aircraft';
+  $('#edBody').innerHTML=`<p class="err" id="edErr"></p>
+  <label class="f"><span>Name or tail number</span><input id="e_name" value="${iv(d.name)}"></label>
+  <div class="typeRow"><label class="f"><span>Arms and limits from model POH</span><select id="e_type">${Object.entries(TYPES).map(([k,t])=>`<option value="${k}"${k===d.type?' selected':''}>${esc(t.model)}</option>`).join('')}</select></label><button type="button" class="btn ghost" data-act="apply">Apply</button></div>
+  <label class="chk" style="margin-top:10px;font-weight:400"><input type="checkbox" id="e_all"> Also replace stations and arms with POH values</label>
+  <p class="hint">Apply takes max weights, the CG envelope, fuel capacity and baggage limits from the model POH. Your arms, name and empty weight stay unless you tick the box above.</p>
+  <h3>Empty aircraft (from W&amp;B record)</h3>
+  <div class="g3"><label class="f"><span>Weight, lb</span><input id="e_bw" inputmode="decimal" value="${iv(d.bew.w)}"></label><label class="f"><span>Moment, lb·in</span><input id="e_bm" inputmode="decimal" value="${iv(d.bew.m)}"></label><div class="f"><span>Arm (calculated)</span><b id="e_ba" style="min-height:44px;display:flex;align-items:center"></b></div></div>
+  <p class="hint">Have weight and arm instead? Moment = weight × arm. If your record lists moment/1000, multiply by 1000.</p>
+  <h3>Loading stations</h3><div id="e_st">${d.stations.map(stRow).join('')}</div>
+  <p><button type="button" class="btn ghost" data-act="addst">Add station</button></p>
+  <label class="f"><span>Combined limit for stations marked baggage, lb</span><input id="e_bag" inputmode="decimal" value="${iv(d.bag)}"></label>
+  <h3>Fuel</h3>
+  <div class="g3"><label class="f"><span>Arm, in</span><input id="e_fa" inputmode="decimal" value="${iv(d.fuel.arm)}"></label><label class="f"><span>Usable, gal</span><input id="e_fu" inputmode="decimal" value="${iv(d.fuel.usable)}"></label><label class="f"><span>Weight, lb/gal</span><input id="e_fp" inputmode="decimal" value="${iv(d.fuel.ppg)}"></label><label class="f"><span>Default taxi fuel, gal</span><input id="e_ft" inputmode="decimal" value="${iv(d.fuel.taxi)}"></label></div>
+  <h3>Maximum weights, lb</h3>
+  <div class="g3"><label class="f"><span>Ramp</span><input id="e_lr" inputmode="decimal" value="${iv(d.lim.ramp)}"></label><label class="f"><span>Takeoff</span><input id="e_lt" inputmode="decimal" value="${iv(d.lim.to)}"></label><label class="f"><span>Landing</span><input id="e_ll" inputmode="decimal" value="${iv(d.lim.ldg)}"></label></div>
+  <h3>CG envelope</h3><p class="hint">Corners of the POH envelope in order around the outline (e.g. forward bottom, forward-limit break, forward top, aft top, aft bottom).</p>
+  <div id="e_env">${(d.env||[]).map(envRow).join('')}</div>
+  <p><button type="button" class="btn ghost" data-act="addenv">Add point</button></p>
+  <label class="f"><span>Source / note</span><textarea id="e_note" rows="3">${iv(d.note)}</textarea></label>
+  <label class="chk"><input type="checkbox" id="e_chk"${d.checked?' checked':''}> Data verified against this aircraft’s POH and W&amp;B record</label>
+  <div class="edf"><button type="button" class="btn" data-act="save">Save</button>${DNEW?'':'<button type="button" class="btn ghost" data-act="dup">Duplicate</button><button type="button" class="btn ghost" data-act="del" id="e_del">'+(D.builtin?'Reset to POH values':'Delete aircraft')+'</button>'}</div>`;
+  edArm();
+}
+function edArm(){const w=num($('#e_bw').value),m=num($('#e_bm').value);$('#e_ba').textContent=w>0&&has($('#e_bm').value)?f2(m/w)+' in':'—'}
+function edSync(){
+  const d=D,v=id=>$(id).value.trim();
+  d.name=v('#e_name');d.bew={w:v('#e_bw'),m:v('#e_bm')};
+  const old=d.stations;d.stations=[...document.querySelectorAll('#e_st .str')].map(r=>({def:(old.find(x=>x.id===r.dataset.id)||{}).def,id:r.dataset.id||uid(),name:q(r,'.n').value.trim(),arm:q(r,'.a').value.trim(),max:q(r,'.x').value.trim(),seats:q(r,'.sts').value.split(',').map(s=>s.trim()).filter(Boolean),bag:q(r,'.b').checked}));
+  d.bag=v('#e_bag');d.fuel={arm:v('#e_fa'),usable:v('#e_fu'),ppg:v('#e_fp'),taxi:v('#e_ft')};
+  d.lim={ramp:v('#e_lr'),to:v('#e_lt'),ldg:v('#e_ll')};
+  d.env=[...document.querySelectorAll('#e_env .envr')].map(r=>[q(r,'.ea').value.trim(),q(r,'.ew').value.trim()]);
+  d.note=$('#e_note').value;d.checked=$('#e_chk').checked;d.type=$('#e_type').value;
+}
+function edSave(){
+  edSync();const d=D,err=[];
+  if(!d.name)err.push('a name');
+  if(!d.stations.length)err.push('at least one station');
+  d.stations.forEach((s,i)=>{if(!s.name)s.name='Station '+(i+1);if(!has(s.arm))err.push(`arm for “${s.name}”`)});
+  if(!has(d.fuel.arm))err.push('fuel arm');
+  if(!has(d.lim.to))err.push('max takeoff weight');
+  d.env=d.env.filter(e=>has(e[0])||has(e[1]));
+  if(d.env.length<3||d.env.some(e=>!has(e[0])||!has(e[1])))err.push('at least 3 complete CG envelope points');
+  if((has(d.bew.w)&&!has(d.bew.m))||(!has(d.bew.w)&&has(d.bew.m)))err.push('both empty weight and moment');
+  if(err.length){$('#edErr').textContent='Please enter: '+err.join('; ')+'.';$('#ed').scrollTop=0;return}
+  const n=x=>has(x)?num(x):'';
+  d.bew={w:n(d.bew.w),m:n(d.bew.m)};d.stations.forEach(s=>{s.arm=num(s.arm);s.max=n(s.max)});d.bag=n(d.bag);
+  d.fuel={arm:num(d.fuel.arm),usable:n(d.fuel.usable),ppg:n(d.fuel.ppg)||6,taxi:n(d.fuel.taxi)};
+  d.lim={ramp:n(d.lim.ramp),to:num(d.lim.to),ldg:n(d.lim.ldg)};d.env=d.env.map(e=>[num(e[0]),num(e[1])]);
+  if(DNEW)d.builtin=false;const i=S.profiles.findIndex(p=>p.id===d.id);if(i<0||DNEW)S.profiles.push(d);else S.profiles[i]=d;
+  S.cur=d.id;save();closeEd();renderAll();
+}
+$('#ed').addEventListener('input',e=>{if(e.target.id==='e_bw'||e.target.id==='e_bm')edArm()});
+$('#ed').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='cancel')return closeEd();
+  if(a==='save')return edSave();
+  edSync();
+  if(a==='rmst')D.stations=D.stations.filter(s=>s.id!==b.closest('.str').dataset.id);
+  else if(a==='addst')D.stations.push({id:uid(),name:'',arm:'',max:'',seats:[],bag:false});
+  else if(a==='rmenv'){const rows=[...document.querySelectorAll('#e_env .envr')];D.env.splice(rows.indexOf(b.closest('.envr')),1)}
+  else if(a==='addenv')D.env.push(['','']);
+  else if(a==='apply'){const t=mk(D.type),all=$('#e_all').checked;
+    if(all){t.stations.forEach((s,i)=>{if(D.stations[i])s.id=D.stations[i].id});Object.assign(D,{stations:t.stations,fuel:t.fuel})}
+    else{D.stations.forEach(s=>{const m=t.stations.find(x=>x.name===s.name);if(m){s.max=m.max;s.bag=m.bag}});D.fuel.usable=t.fuel.usable}
+    Object.assign(D,{bag:t.bag,lim:t.lim,env:t.env,note:t.src+(all?'':' Station and fuel arms are your own.'),checked:false})}
+  else if(a==='dup'){D=Object.assign(JSON.parse(JSON.stringify(D)),{id:uid(),name:D.name+' (copy)',checked:false,builtin:false});DNEW=true}
+  else if(a==='del'){
+    if(Date.now()-delArm<4000){const i=S.profiles.findIndex(p=>p.id===D.id);delete S.loads[D.id];
+      if(D.builtin&&TYPES[D.id.slice(2)]){S.profiles[i]=mk(D.id.slice(2),{id:D.id,builtin:true});S.cur=D.id}
+      else{S.profiles.splice(i,1);S.cur=S.profiles[0].id}
+      save();closeEd();renderAll();return}
+    delArm=Date.now();b.textContent=D.builtin?'Tap again to reset':'Tap again to delete';return}
+  const y=$('#ed').scrollTop;edRender();$('#ed').scrollTop=y;
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ed').hidden)closeEd()});
+
+renderAll();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
